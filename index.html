@@ -1,0 +1,84 @@
+<html>
+    <head>
+        <title>Yolo26 Detect</title>
+        <link rel="stylesheet" href="style.css">
+    </head>
+    <body>
+    <div class="container">
+        <h1 id="title">Yolo26 Detect App Mobilization</h1>
+        <video id="video" autoplay playsinline></video>
+        <img id="result" style="display:none; width:640px; height:480px; border-radius:10px;">
+        <div class="buttons">
+            <button id="startBtn" onclick="startCamera()">Enable Camera</button>
+            <button id="stopBtn"  onclick="stopCamera()">Disable Camera</button>
+        </div>
+    </div>
+    <script>
+        const video    = document.getElementById("video");
+        const startBtn = document.getElementById("startBtn");
+        const stopBtn  = document.getElementById("stopBtn");
+        const result   = document.getElementById("result");
+        let stream = null;
+        let detecting = false;
+
+        function startCamera() {
+            navigator.mediaDevices.getUserMedia({ video: true })
+                .then(s => {
+                    stream = s;
+                    video.srcObject = stream;
+                    startBtn.style.display = "none";
+                    stopBtn.style.display  = "inline";
+                    status.textContent = "Camera is on";
+                    detecting = true;
+                    detectLoop();
+                })
+                .catch(err => {
+                    status.textContent = "Error: " + err.message;
+                });
+        }
+
+        function stopCamera() {
+            if (stream) {
+                stream.getTracks().forEach(t => t.stop());
+                video.srcObject = null;
+                stream = null;
+            }
+            detecting = false;
+            result.style.display = "none";
+            video.style.display = "block";
+            startBtn.style.display = "inline";
+            stopBtn.style.display  = "none";
+            status.textContent = "Camera is off";
+        }
+
+        function detectLoop() {
+            if (!detecting) return;
+
+            const canvas = document.createElement("canvas");
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext("2d").drawImage(video, 0, 0);
+
+            canvas.toBlob(blob => {
+                const formData = new FormData();
+                formData.append("frame", blob);
+
+                fetch("http://127.0.0.1:5000/detect", {
+                    method: "POST",
+                    body: formData
+                })
+                .then(res => res.blob())
+                .then(blob => {
+                    video.style.display = "none";
+                    result.src = URL.createObjectURL(blob);
+                    result.style.display = "block";
+                    detectLoop();
+                })
+                .catch(() => {
+                    status.textContent = "Cannot connect to Python server!";
+                });
+            }, "image/jpeg");
+        }
+    </script>
+    </body>
+</html>
